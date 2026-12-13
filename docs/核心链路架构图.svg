@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 790" width="100%" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <rect x="0" y="0" width="920" height="790" fill="#ffffff"/>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#5f6368" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <text x="460" y="44" text-anchor="middle" font-size="20" font-weight="600" fill="#1a1a2e">校园约（UniGo）核心报名链路</text>
+
+  <line x1="230" y1="132" x2="230" y2="155" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="230" y1="207" x2="230" y2="230" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="230" y1="282" x2="230" y2="305" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="230" y1="357" x2="230" y2="380" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="230" y1="432" x2="230" y2="455" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="230" y1="507" x2="230" y2="530" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="410" y1="480" x2="500" y2="480" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="690" y1="507" x2="690" y2="530" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="690" y1="582" x2="690" y2="605" stroke="#5f6368" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="50" y="82" width="360" height="50" rx="10" fill="#eef1f5" stroke="#8a94a6" stroke-width="1"/>
+    <text x="230" y="103" text-anchor="middle" font-size="15" font-weight="600" fill="#20242c">客户端报名请求</text>
+    <text x="230" y="122" text-anchor="middle" font-size="12" fill="#4a5568">POST /enroll/{id} · authorization</text>
+  </g>
+  <g>
+    <rect x="50" y="157" width="360" height="50" rx="10" fill="#e8f0fe" stroke="#4285f4" stroke-width="1"/>
+    <text x="230" y="178" text-anchor="middle" font-size="15" font-weight="600" fill="#174ea6">登录鉴权</text>
+    <text x="230" y="197" text-anchor="middle" font-size="12" fill="#3b5b93">双拦截器 + ThreadLocal 恢复用户</text>
+  </g>
+  <g>
+    <rect x="50" y="232" width="360" height="50" rx="10" fill="#e8f0fe" stroke="#4285f4" stroke-width="1"/>
+    <text x="230" y="253" text-anchor="middle" font-size="15" font-weight="600" fill="#174ea6">Controller → Service</text>
+    <text x="230" y="272" text-anchor="middle" font-size="12" fill="#3b5b93">校验报名时间、活动状态</text>
+  </g>
+  <g>
+    <rect x="50" y="307" width="360" height="50" rx="10" fill="#fef0e0" stroke="#f57c00" stroke-width="1"/>
+    <text x="230" y="328" text-anchor="middle" font-size="15" font-weight="600" fill="#a85000">Lua 脚本 · Redis 原子操作</text>
+    <text x="230" y="347" text-anchor="middle" font-size="12" fill="#8a5a20">查名额 → 查重 → 扣名额 → 防重标记</text>
+  </g>
+  <g>
+    <rect x="50" y="382" width="360" height="50" rx="10" fill="#f3e8fd" stroke="#8e24aa" stroke-width="1"/>
+    <text x="230" y="403" text-anchor="middle" font-size="15" font-weight="600" fill="#6a1b9a">RabbitMQ 异步落库</text>
+    <text x="230" y="422" text-anchor="middle" font-size="12" fill="#7b4a96">发消息后立即返回，接口不等待落库</text>
+  </g>
+  <g>
+    <rect x="50" y="457" width="360" height="50" rx="10" fill="#f3e8fd" stroke="#8e24aa" stroke-width="1"/>
+    <text x="230" y="478" text-anchor="middle" font-size="15" font-weight="600" fill="#6a1b9a">MQ 消费者</text>
+    <text x="230" y="497" text-anchor="middle" font-size="12" fill="#7b4a96">手动 ACK</text>
+  </g>
+  <g>
+    <rect x="50" y="532" width="360" height="50" rx="10" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1"/>
+    <text x="230" y="553" text-anchor="middle" font-size="15" font-weight="600" fill="#137333">MySQL 事务落库</text>
+    <text x="230" y="572" text-anchor="middle" font-size="12" fill="#3a6b48">条件扣名额 + 写报名记录</text>
+  </g>
+
+  <text x="690" y="448" text-anchor="middle" font-size="13" font-weight="600" fill="#b3261e">异常分支</text>
+  <g>
+    <rect x="500" y="457" width="380" height="50" rx="10" fill="#fce8e6" stroke="#d93025" stroke-width="1"/>
+    <text x="690" y="478" text-anchor="middle" font-size="15" font-weight="600" fill="#b3261e">落库失败</text>
+    <text x="690" y="497" text-anchor="middle" font-size="12" fill="#a94a43">应用层重试 3 次</text>
+  </g>
+  <g>
+    <rect x="500" y="532" width="380" height="50" rx="10" fill="#fce8e6" stroke="#d93025" stroke-width="1"/>
+    <text x="690" y="553" text-anchor="middle" font-size="15" font-weight="600" fill="#b3261e">仍失败 → 死信队列</text>
+    <text x="690" y="572" text-anchor="middle" font-size="12" fill="#a94a43">NACK 且不 requeue</text>
+  </g>
+  <g>
+    <rect x="500" y="607" width="380" height="50" rx="10" fill="#fce8e6" stroke="#d93025" stroke-width="1"/>
+    <text x="690" y="628" text-anchor="middle" font-size="15" font-weight="600" fill="#b3261e">死信消费者</text>
+    <text x="690" y="647" text-anchor="middle" font-size="12" fill="#a94a43">先查 MySQL，再补偿 Redis 名额</text>
+  </g>
+
+  <rect x="50" y="695" width="830" height="52" rx="10" fill="#f1f3f4" stroke="#c0c4c9" stroke-width="1"/>
+  <text x="465" y="717" text-anchor="middle" font-size="13" font-weight="600" fill="#3c4043">报名状态流转</text>
+  <text x="465" y="735" text-anchor="middle" font-size="13" fill="#3c4043">NOT_ENROLLED → PROCESSING → ENROLLED → CANCELLED</text>
+</svg>
