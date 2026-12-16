@@ -1,5 +1,6 @@
 package com.unigo.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.unigo.entity.Activity;
 import com.unigo.entity.ActivityQuota;
@@ -54,7 +55,8 @@ public class ActivityServiceImpl implements ActivityService {
             }
             return quota;
         }
-        ActivityQuota activityQuota = activityQuotaMapper.selectById(id);
+        ActivityQuota activityQuota = activityQuotaMapper.selectOne(
+                new LambdaQueryWrapper<ActivityQuota>().eq(ActivityQuota::getActivityId, id));
         if (activityQuota == null) {
             throw new IllegalStateException("活动名额配置不存在");
         }
