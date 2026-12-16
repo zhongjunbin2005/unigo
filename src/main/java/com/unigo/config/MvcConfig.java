@@ -21,7 +21,7 @@ public class MvcConfig implements WebMvcConfigurer {
                 .order(0);
 
         registry.addInterceptor(new LoginInterceptor())
-                .excludePathPatterns("/user/login", "/activity/list", "/activity/*", "/activity/*/quota", "/error")
+                .excludePathPatterns("/user/login", "/user/register", "/activity/list", "/activity/*", "/activity/*/quota", "/error")
                 .addPathPatterns("/**")
                 .order(1);
     }

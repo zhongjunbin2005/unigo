@@ -29,4 +29,10 @@ public class UserController {
     public Result me() {
         return Result.ok(UserHolder.getUser());
     }
+
+    @PostMapping("/register")
+    public Result register(@RequestBody LoginFormDTO registerForm) {
+        userService.register(registerForm);
+        return Result.ok();
+    }
 }
