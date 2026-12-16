@@ -2,10 +2,14 @@ package com.unigo.utils;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
@@ -17,9 +21,12 @@ public class CacheClient {
     private static final ExecutorService CACHE_REBUILD_EXECUTOR = Executors.newFixedThreadPool(10);
 
     private final StringRedisTemplate stringRedisTemplate;
+    private final RedisScript<Long> unlockScript;
 
-    public CacheClient(StringRedisTemplate stringRedisTemplate) {
+    public CacheClient(StringRedisTemplate stringRedisTemplate,
+                       @Qualifier("unlockScript") RedisScript<Long> unlockScript) {
         this.stringRedisTemplate = stringRedisTemplate;
+        this.unlockScript = unlockScript;
     }
 
     public void set(String key, Object value, long time, TimeUnit unit) {
@@ -62,8 +69,8 @@ public class CacheClient {
                 return null;
             }
 
-            boolean locked = tryLock(lockKey);
-            if (!locked) {
+            String lockValue = tryLock(lockKey);
+            if (lockValue == null) {
                 try {
                     Thread.sleep(50);
                 } catch (InterruptedException e) {
@@ -90,7 +97,7 @@ public class CacheClient {
                 }
                 return result;
             } finally {
-                unlock(lockKey);
+                unlock(lockKey, lockValue);
             }
         }
         throw new IllegalStateException("查询繁忙，请稍后重试");
@@ -116,7 +123,8 @@ public class CacheClient {
                     return result;
                 }
 
-                if (tryLock(lockKey)) {
+                String lockValue = tryLock(lockKey);
+                if (lockValue != null) {
                     CACHE_REBUILD_EXECUTOR.submit(() -> {
                         try {
                             R latest = dbFallback.apply(id);
@@ -124,7 +132,7 @@ public class CacheClient {
                                 setWithLogicalExpire(key, latest, time, unit);
                             }
                         } finally {
-                            unlock(lockKey);
+                            unlock(lockKey, lockValue);
                         }
                     });
                 }
@@ -134,7 +142,8 @@ public class CacheClient {
                 return null;
             }
 
-            if (!tryLock(lockKey)) {
+            String lockValue = tryLock(lockKey);
+            if (lockValue == null) {
                 try {
                     Thread.sleep(50);
                 } catch (InterruptedException e) {
@@ -161,7 +170,7 @@ public class CacheClient {
                 }
                 return result;
             } finally {
-                unlock(lockKey);
+                unlock(lockKey, lockValue);
             }
         }
         throw new IllegalStateException("查询繁忙，请稍后重试");
@@ -177,14 +186,15 @@ public class CacheClient {
         );
     }
 
-    private boolean tryLock(String key) {
+    private String tryLock(String key) {
+        String lockValue = UUID.randomUUID().toString();
         Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
-                key, "1", RedisConstants.CACHE_LOCK_TTL, TimeUnit.SECONDS
+                key, lockValue, RedisConstants.CACHE_LOCK_TTL, TimeUnit.SECONDS
         );
-        return Boolean.TRUE.equals(locked);
+        return Boolean.TRUE.equals(locked) ? lockValue : null;
     }
 
-    private void unlock(String key) {
-        stringRedisTemplate.delete(key);
+    private void unlock(String key, String lockValue) {
+        stringRedisTemplate.execute(unlockScript, Collections.singletonList(key), lockValue);
     }
 }

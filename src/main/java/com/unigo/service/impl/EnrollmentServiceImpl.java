@@ -20,7 +20,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
-import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.UUID;
 
@@ -45,12 +45,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     public String enroll(long activityId) {
         UserDTO user = UserHolder.getUser();
+        initializeEnrollment(activityId);
         validateEnrollmentTime(activityId);
+
         EnrollmentMessage message = new EnrollmentMessage(
                 user.getId(), activityId, UUID.randomUUID().toString().replace("-", "")
         );
-
-        initializeQuota(activityId);
 
         Long result = stringRedisTemplate.execute(
                 enrollScript,
@@ -114,6 +114,31 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     private void validateEnrollmentTime(long activityId) {
+        String timeVal = stringRedisTemplate.opsForValue()
+                .get(RedisConstants.ENROLL_TIME_KEY + activityId);
+        if (timeVal == null) {
+            throw new IllegalStateException("活动报名时间配置不存在");
+        }
+        String[] parts = timeVal.split("\\|");
+        long start = Long.parseLong(parts[0]);
+        long end = Long.parseLong(parts[1]);
+        long now = System.currentTimeMillis();
+        if (now < start) {
+            throw new IllegalStateException("活动尚未开放报名");
+        }
+        if (now > end) {
+            throw new IllegalStateException("活动报名已结束");
+        }
+    }
+
+    private void initializeEnrollment(long activityId) {
+        String quotaKey = RedisConstants.ENROLL_QUOTA_KEY + activityId;
+        String timeKey = RedisConstants.ENROLL_TIME_KEY + activityId;
+        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(quotaKey))
+                && Boolean.TRUE.equals(stringRedisTemplate.hasKey(timeKey))) {
+            return;
+        }
+
         Activity activity = activityMapper.selectById(activityId);
         if (activity == null) {
             throw new IllegalStateException("活动不存在");
@@ -121,20 +146,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (activity.getStartTime() == null || activity.getEndTime() == null) {
             throw new IllegalStateException("活动报名时间配置不完整");
         }
-        LocalDateTime now = LocalDateTime.now();
-        if (now.isBefore(activity.getStartTime())) {
-            throw new IllegalStateException("活动尚未开放报名");
-        }
-        if (now.isAfter(activity.getEndTime())) {
-            throw new IllegalStateException("活动报名已结束");
-        }
-    }
+        long start = activity.getStartTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        long end = activity.getEndTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        stringRedisTemplate.opsForValue().setIfAbsent(timeKey, start + "|" + end);
 
-    private void initializeQuota(long activityId) {
-        String quotaKey = RedisConstants.ENROLL_QUOTA_KEY + activityId;
-        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(quotaKey))) {
-            return;
-        }
         ActivityQuota activityQuota = activityQuotaMapper.selectOne(
                 new LambdaQueryWrapper<ActivityQuota>()
                         .eq(ActivityQuota::getActivityId, activityId)

@@ -9,4 +9,5 @@ public class RedisConstants {
     public static final Long CACHE_LOCK_TTL = 10L;
     public static final String ENROLL_QUOTA_KEY = "enroll:quota:";
     public static final String ENROLL_ORDER_KEY = "enroll:order:";
+    public static final String ENROLL_TIME_KEY = "enroll:time:";
 }
