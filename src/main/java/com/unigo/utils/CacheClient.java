@@ -118,7 +118,7 @@ public class CacheClient {
             String json = stringRedisTemplate.opsForValue().get(key);
             if (StrUtil.isNotBlank(json)) {
                 RedisData redisData = JSONUtil.toBean(json, RedisData.class);
-                R result = JSONUtil.toBean(JSONUtil.toJsonStr(redisData.getData()), type);
+                R result = convertData(redisData.getData(), type);
                 if (redisData.getExpireTime().isAfter(LocalDateTime.now())) {
                     return result;
                 }
@@ -157,7 +157,7 @@ public class CacheClient {
                 String recheckJson = stringRedisTemplate.opsForValue().get(key);
                 if (StrUtil.isNotBlank(recheckJson)) {
                     RedisData redisData = JSONUtil.toBean(recheckJson, RedisData.class);
-                    return JSONUtil.toBean(JSONUtil.toJsonStr(redisData.getData()), type);
+                    return convertData(redisData.getData(), type);
                 }
                 if (recheckJson != null) {
                     return null;
@@ -174,6 +174,14 @@ public class CacheClient {
             }
         }
         throw new IllegalStateException("查询繁忙，请稍后重试");
+    }
+
+    @SuppressWarnings("unchecked")
+    private <R> R convertData(Object data, Class<R> type) {
+        if (type == String.class) {
+            return (R) data;
+        }
+        return JSONUtil.toBean(JSONUtil.toJsonStr(data), type);
     }
 
     private void setWithJitter(String key, Object value, long time, TimeUnit unit) {
