@@ -2,6 +2,8 @@ package com.unigo.service.impl;
 
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.unigo.config.ActivityWarmUpRunner;
+import com.unigo.config.RabbitMQConfig;
 import com.unigo.dto.EnrollmentMessage;
 import com.unigo.dto.UserDTO;
 import com.unigo.entity.Activity;
@@ -10,9 +12,9 @@ import com.unigo.mapper.ActivityMapper;
 import com.unigo.mapper.ActivityQuotaMapper;
 import com.unigo.service.EnrollmentPersistenceService;
 import com.unigo.service.EnrollmentService;
+import com.unigo.utils.CacheClient;
 import com.unigo.utils.RedisConstants;
 import com.unigo.utils.UserHolder;
-import com.unigo.config.RabbitMQConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -20,9 +22,9 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -41,6 +43,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private ActivityQuotaMapper activityQuotaMapper;
     @Resource
     private EnrollmentPersistenceService enrollmentPersistenceService;
+    @Resource
+    private CacheClient cacheClient;
 
     @Override
     public String enroll(long activityId) {
@@ -114,8 +118,21 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     private void validateEnrollmentTime(long activityId) {
-        String timeVal = stringRedisTemplate.opsForValue()
-                .get(RedisConstants.ENROLL_TIME_KEY + activityId);
+        String timeVal = cacheClient.queryWithLogicalExpire(
+                RedisConstants.ENROLL_TIME_KEY,
+                activityId,
+                String.class,
+                id -> {
+                    Activity activity = activityMapper.selectById(id);
+                    if (activity == null || activity.getStartTime() == null || activity.getEndTime() == null) {
+                        return null;
+                    }
+                    return ActivityWarmUpRunner.toMillis(activity.getStartTime())
+                            + "|" + ActivityWarmUpRunner.toMillis(activity.getEndTime());
+                },
+                RedisConstants.CACHE_ACTIVITY_TTL,
+                TimeUnit.MINUTES
+        );
         if (timeVal == null) {
             throw new IllegalStateException("活动报名时间配置不存在");
         }
@@ -133,23 +150,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     private void initializeEnrollment(long activityId) {
         String quotaKey = RedisConstants.ENROLL_QUOTA_KEY + activityId;
-        String timeKey = RedisConstants.ENROLL_TIME_KEY + activityId;
-        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(quotaKey))
-                && Boolean.TRUE.equals(stringRedisTemplate.hasKey(timeKey))) {
+        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(quotaKey))) {
             return;
         }
-
-        Activity activity = activityMapper.selectById(activityId);
-        if (activity == null) {
-            throw new IllegalStateException("活动不存在");
-        }
-        if (activity.getStartTime() == null || activity.getEndTime() == null) {
-            throw new IllegalStateException("活动报名时间配置不完整");
-        }
-        long start = activity.getStartTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        long end = activity.getEndTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        stringRedisTemplate.opsForValue().setIfAbsent(timeKey, start + "|" + end);
-
         ActivityQuota activityQuota = activityQuotaMapper.selectOne(
                 new LambdaQueryWrapper<ActivityQuota>()
                         .eq(ActivityQuota::getActivityId, activityId)

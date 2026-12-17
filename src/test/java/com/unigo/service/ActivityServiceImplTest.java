@@ -16,6 +16,7 @@ import org.springframework.data.redis.core.ValueOperations;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -53,7 +54,7 @@ public class ActivityServiceImplTest {
     public void shouldFallbackToDatabaseWhenRedisQuotaMissing() {
         ActivityQuota quota = new ActivityQuota();
         quota.setQuota(8);
-        doReturn(quota).when(activityQuotaMapper).selectById(1L);
+        doReturn(quota).when(activityQuotaMapper).selectOne(any());
 
         assertEquals(8L, activityService.queryRemainingQuota(1L));
 

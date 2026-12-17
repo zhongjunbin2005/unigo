@@ -8,6 +8,7 @@ import com.unigo.mapper.ActivityMapper;
 import com.unigo.mapper.ActivityQuotaMapper;
 import com.unigo.service.EnrollmentPersistenceService;
 import com.unigo.service.impl.EnrollmentServiceImpl;
+import com.unigo.utils.CacheClient;
 import com.unigo.utils.UserHolder;
 import org.junit.After;
 import org.junit.Before;
@@ -25,6 +26,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 
 import java.time.LocalDateTime;
+import java.util.function.Function;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
@@ -33,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -59,6 +62,8 @@ public class EnrollmentServiceImplTest {
     private EnrollmentPersistenceService enrollmentPersistenceService;
     @Mock
     private ValueOperations<String, String> valueOperations;
+    @Mock
+    private CacheClient cacheClient;
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
 
@@ -73,6 +78,12 @@ public class EnrollmentServiceImplTest {
         lenient().doReturn(activity).when(activityMapper).selectById(1L);
         lenient().doReturn(true).when(stringRedisTemplate).hasKey("enroll:quota:1");
         lenient().doReturn(valueOperations).when(stringRedisTemplate).opsForValue();
+        lenient().doAnswer(invocation -> {
+            Function<Long, String> fallback = invocation.getArgument(3);
+            return fallback.apply(invocation.getArgument(1));
+        }).when(cacheClient).queryWithLogicalExpire(
+                anyString(), anyLong(), eq(String.class), any(), anyLong(), any()
+        );
     }
 
     @After
@@ -160,7 +171,6 @@ public class EnrollmentServiceImplTest {
         RuntimeException thrown = assertThrows(RuntimeException.class, () -> enrollmentService.enroll(1L));
 
         assertEquals("活动尚未开放报名", thrown.getMessage());
-        verify(stringRedisTemplate, never()).hasKey(anyString());
     }
 
     @Test
@@ -173,7 +183,6 @@ public class EnrollmentServiceImplTest {
         RuntimeException thrown = assertThrows(RuntimeException.class, () -> enrollmentService.enroll(1L));
 
         assertEquals("活动报名已结束", thrown.getMessage());
-        verify(stringRedisTemplate, never()).hasKey(anyString());
     }
 
     @Test
@@ -182,8 +191,7 @@ public class EnrollmentServiceImplTest {
 
         RuntimeException thrown = assertThrows(RuntimeException.class, () -> enrollmentService.enroll(1L));
 
-        assertEquals("活动不存在", thrown.getMessage());
-        verify(stringRedisTemplate, never()).hasKey(anyString());
+        assertEquals("活动报名时间配置不存在", thrown.getMessage());
     }
 
     @Test
@@ -192,8 +200,7 @@ public class EnrollmentServiceImplTest {
 
         RuntimeException thrown = assertThrows(RuntimeException.class, () -> enrollmentService.enroll(1L));
 
-        assertEquals("活动报名时间配置不完整", thrown.getMessage());
-        verify(stringRedisTemplate, never()).hasKey(anyString());
+        assertEquals("活动报名时间配置不存在", thrown.getMessage());
     }
 
     @Test
